@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>My Starred Places</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    html,body,#map { height:100%; margin:0; padding:0; }
+    #map { width:100vw; height:100vh; }
+    .leaflet-popup-content { max-width:220px; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+  // Fix default icon paths when using CDN
+  delete L.Icon.Default.prototype._getIconUrl;
+  L.Icon.Default.mergeOptions({
+    iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png'
+  });
+
+  async function loadPlaces() {
+    try {
+      const r = await fetch('places.json');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } catch (err) {
+      console.warn('Could not load places.json (try running a local server). Error:', err);
+      // Fallback: empty array (or paste a sample array here)
+      return [];
+    }
+  }
+
+  (async () => {
+    const places = await loadPlaces();
+    const defaultCenter = places.length ? [places[0].lat, places[0].lng] : [51.505, -0.09];
+    const map = L.map('map').setView(defaultCenter, places.length ? 13 : 11);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    if (places.length === 0) {
+      L.marker(defaultCenter).addTo(map).bindPopup('No places loaded. Upload places.json to this folder.').openPopup();
+      return;
+    }
+
+    places.forEach(p => {
+      const popupHtml = `<strong>${p.name || 'No name'}</strong><br>${p.address || ''}`;
+      L.marker([p.lat, p.lng]).addTo(map).bindPopup(popupHtml);
+    });
+
+    // Optional: fit bounds to all markers
+    const group = L.featureGroup(places.map(p => L.marker([p.lat, p.lng])));
+    map.fitBounds(group.getBounds().pad(0.2));
+  })();
+  </script>
+</body>
+</html>
